@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Physique des Semi-conducteurs</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script>
+MathJax = {
+  tex: { inlineMath: [['\\(','\\)']] },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-chtml.min.js"></script>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  background:#f4f6fb;
+  font-family:'Nunito', sans-serif;
+  padding: 30px 20px 60px;
+}
+h1 {
+  text-align:center; font-size:.85rem; color:#666;
+  letter-spacing:.12em; text-transform:uppercase;
+  margin-bottom:36px; font-weight:700;
+}
+
+/* ── The whole diagram sits inside a position:relative container
+   so we can overlay one big SVG for all the lines ── */
+#diagram {
+  position: relative;
+  width: fit-content;
+  margin: 0 auto;
+}
+
+/* The SVG overlay — covers the whole diagram, pointer-events:none so boxes still work */
+#lines-svg {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+/* ── GRID LAYOUT ──
+   We use a CSS grid where:
+   col 1 = root node (vertical text)
+   col 2 = gap for lines root→section
+   col 3 = section labels
+   col 4 = gap for lines section→leaves
+   col 5 = leaf labels
+   col 6 = gap for lines leaf→eq  (tiny)
+   col 7 = equation boxes
+*/
+#grid {
+  display: grid;
+  grid-template-columns:
+    auto   /* col1: root */
+    36px   /* col2: root→sec lines */
+    auto   /* col3: section label */
+    32px   /* col4: sec→leaf lines */
+    auto   /* col5: leaf label */
+    14px   /* col6: leaf→eq line */
+    auto;  /* col7: eq box */
+  align-items: center;
+  row-gap: 11px;
+  column-gap: 0;
+}
+
+/* Root node — spans all rows, col 1 */
+.root-cell {
+  grid-column: 1;
+  grid-row: 1 / span 100; /* will be fixed by JS */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+}
+.root-box {
+  background: #c5cae9;
+  border: 2px solid #7986cb;
+  border-radius: 10px;
+  padding: 14px 13px;
+  font-weight: 800;
+  font-size: .85rem;
+  color: #283593;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(121,134,203,.22);
+  height: 100%;
+  min-height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Section label — col 3 */
+.sec-box {
+  grid-column: 3;
+  background: #b2c8f5;
+  border: 1.5px solid #7da0e8;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-weight: 700;
+  font-size: .8rem;
+  color: #1a3a8c;
+  white-space: nowrap;
+  text-align: center;
+  box-shadow: 0 1px 4px rgba(100,130,220,.13);
+}
+
+/* Leaf label — col 5 */
+.leaf-box {
+  grid-column: 5;
+  background: #b2dfdb;
+  border: 1.5px solid #4db6ac;
+  border-radius: 7px;
+  padding: 6px 12px;
+  font-size: .78rem;
+  font-weight: 700;
+  color: #004d40;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(77,182,172,.13);
+}
+
+/* Sub-leaf label (Type N/P, Dérive/Diffusion) — col 5, indented */
+.sub-box {
+  grid-column: 5;
+  background: #c8e6c9;
+  border: 1.5px solid #81c784;
+  border-radius: 6px;
+  padding: 5px 12px;
+  font-size: .76rem;
+  font-weight: 700;
+  color: #1b5e20;
+  white-space: nowrap;
+  margin-left: 22px; /* visual indent */
+  box-shadow: 0 1px 3px rgba(129,199,132,.13);
+}
+
+/* Equation box — col 7 */
+.eq-box {
+  grid-column: 7;
+  background: #e8f5e9;
+  border: 1.5px solid #a5d6a7;
+  border-radius: 7px;
+  padding: 7px 14px;
+  color: #1b5e20;
+  font-size: .82rem;
+  line-height: 2;
+}
+.eq-box mjx-container { font-size: 108% !important; }
+
+/* Sub-equation box */
+.eq-box-sub {
+  grid-column: 7;
+  background: #f1f8e9;
+  border: 1.5px solid #c5e1a5;
+  border-radius: 7px;
+  padding: 7px 13px;
+  color: #33691e;
+  font-size: .82rem;
+  line-height: 2;
+}
+.eq-box-sub mjx-container { font-size: 106% !important; }
+
+/* Spacer rows between sections */
+.spacer { grid-column: 1 / -1; height: 18px; }
+
+/* line classes for SVG */
+line { stroke-linecap: round; }
+</style>
+</head>
+<body>
+
+<h1>Physique des Semi-conducteurs — Carte Conceptuelle avec Équations</h1>
+
+<div id="diagram">
+  <!-- Single SVG overlay for ALL connecting lines -->
+  <svg id="lines-svg"></svg>
+
+  <div id="grid">
+
+    <!-- ROOT spans everything — we'll fix row span after render -->
+    <div class="root-cell" id="root-cell">
+      <div class="root-box" id="root-box">Physique des Semi-conducteurs</div>
+    </div>
+
+    <!-- ══════════ SECTION 1: Structure des Bandes ══════════ -->
+    <div class="sec-box" id="sec-0" style="grid-column:3; grid-row:1;">Structure des Bandes</div>
+
+    <div class="leaf-box" id="lf-0-0" style="grid-row:1;">Bandes d'énergie (BC, BV, Gap)</div>
+    <div class="eq-box"   id="eq-0-0" style="grid-row:1;">\( E_g = E_C - E_V \quad|\quad E_g(\text{Si})\approx 1.12\,\text{eV} \quad|\quad E_g(\text{GaAs})\approx 1.42\,\text{eV} \)</div>
+
+    <div class="leaf-box" id="lf-0-1" style="grid-row:2;">Niveau de Fermi \((E_f)\)</div>
+    <div class="eq-box"   id="eq-0-1" style="grid-row:2;">\( f(E) = \dfrac{1}{1+\exp\!\left(\dfrac{E-E_f}{k_B T}\right)} \)</div>
+
+    <div class="leaf-box" id="lf-0-2" style="grid-row:3;">Densité d'états \((N_c,\,N_v)\)</div>
+    <div class="eq-box"   id="eq-0-2" style="grid-row:3;">\( N_c = 2\!\left(\dfrac{2\pi m_e^* k_B T}{h^2}\right)^{\!3/2} \quad|\quad N_v = 2\!\left(\dfrac{2\pi m_h^* k_B T}{h^2}\right)^{\!3/2} \)</div>
+
+    <div class="leaf-box" id="lf-0-3" style="grid-row:4;">Masse effective \((m^*)\)</div>
+    <div class="eq-box"   id="eq-0-3" style="grid-row:4;">\( m^* = \hbar^2\!\left(\dfrac{d^2 E}{dk^2}\right)^{\!-1} \quad|\quad m_e^*(\text{Si})\approx 0.26\,m_0 \quad|\quad m_h^*(\text{Si})\approx 0.36\,m_0 \)</div>
+
+    <div class="leaf-box" id="lf-0-4" style="grid-row:5;">Gap direct et indirect</div>
+    <div class="eq-box"   id="eq-0-4" style="grid-row:5;">Direct : \(\Delta k=0\), \(E_{ph}=E_g\) &nbsp;|&nbsp; Indirect : \(\Delta k\neq 0\), phonon requis (ex. Si)</div>
+
+    <div class="spacer" style="grid-row:6;"></div>
+
+    <!-- ══════════ SECTION 2: Équilibre Thermodynamique ══════════ -->
+    <div class="sec-box" id="sec-1" style="grid-column:3; grid-row:7;">Équilibre Thermodynamique</div>
+
+    <div class="leaf-box" id="lf-1-0" style="grid-row:7;">S.C. Intrinsèque \((n=p=n_i)\)</div>
+    <div class="eq-box"   id="eq-1-0" style="grid-row:7;">\( n_i = \sqrt{N_c N_v}\;\exp\!\left(-\dfrac{E_g}{2k_B T}\right) \quad|\quad n_i(\text{Si, 300K})\approx 1.5\times10^{10}\,\text{cm}^{-3} \)</div>
+
+    <div class="leaf-box" id="lf-1-1" style="grid-row:8;">S.C. Extrinsèque (Dopage)</div>
+    <div class="eq-box"   id="eq-1-1" style="grid-row:8;">\( N_D^+ + p = N_A^- + n \quad \text{(neutralité de charge)} \)</div>
+
+    <!-- sub-leaves under Extrinsèque -->
+    <div class="sub-box"     id="lf-1-1a" style="grid-row:9;">Type N (Donneurs \(N_D\))</div>
+    <div class="eq-box-sub"  id="eq-1-1a" style="grid-row:9;">\( n\approx N_D \quad|\quad p=\dfrac{n_i^2}{N_D} \quad|\quad E_F=E_{Fi}+k_BT\ln\dfrac{N_D}{n_i} \)</div>
+
+    <div class="sub-box"     id="lf-1-1b" style="grid-row:10;">Type P (Accepteurs \(N_A\))</div>
+    <div class="eq-box-sub"  id="eq-1-1b" style="grid-row:10;">\( p\approx N_A \quad|\quad n=\dfrac{n_i^2}{N_A} \quad|\quad E_F=E_{Fi}-k_BT\ln\dfrac{N_A}{n_i} \)</div>
+
+    <div class="leaf-box" id="lf-1-2" style="grid-row:11;">Statistique de Fermi-Dirac</div>
+    <div class="eq-box"   id="eq-1-2" style="grid-row:11;">\( f(E)=\dfrac{1}{1+\exp\!\left(\dfrac{E-E_F}{k_BT}\right)} \quad|\quad n=N_c\;\mathcal{F}_{1/2}\!\!\left(\dfrac{E_F-E_C}{k_BT}\right) \)</div>
+
+    <div class="leaf-box" id="lf-1-3" style="grid-row:12;">Approximation de Boltzmann</div>
+    <div class="eq-box"   id="eq-1-3" style="grid-row:12;">\( n=N_c\,e^{-(E_C-E_F)/k_BT} \quad|\quad p=N_v\,e^{-(E_F-E_V)/k_BT} \)</div>
+
+    <div class="leaf-box" id="lf-1-4" style="grid-row:13;">Loi d'action de masse \((np=n_i^2)\)</div>
+    <div class="eq-box"   id="eq-1-4" style="grid-row:13;">\( n\cdot p = n_i^2 = N_c N_v\,e^{-E_g/k_BT} \)</div>
+
+    <div class="spacer" style="grid-row:14;"></div>
+
+    <!-- ══════════ SECTION 3: Phénomènes Hors Équilibre ══════════ -->
+    <div class="sec-box" id="sec-2" style="grid-column:3; grid-row:15;">Phénomènes Hors Équilibre</div>
+
+    <div class="leaf-box" id="lf-2-0" style="grid-row:15;">Courants de transport</div>
+    <div class="eq-box"   id="eq-2-0" style="grid-row:15;">\( \vec{J} = \vec{J}_{\text{dérive}} + \vec{J}_{\text{diffusion}} \)</div>
+
+    <!-- sub-leaves under Courants -->
+    <div class="sub-box"    id="lf-2-0a" style="grid-row:16;">Dérive (Champ électrique)</div>
+    <div class="eq-box-sub" id="eq-2-0a" style="grid-row:16;">\( J_n=q\,n\,\mu_n\,\mathcal{E} \quad|\quad J_p=q\,p\,\mu_p\,\mathcal{E} \quad|\quad v_d=\mu\,\mathcal{E} \)</div>
+
+    <div class="sub-box"    id="lf-2-0b" style="grid-row:17;">Diffusion (Gradient conc.)</div>
+    <div class="eq-box-sub" id="eq-2-0b" style="grid-row:17;">\( J_n=q D_n\dfrac{dn}{dx} \quad|\quad J_p=-q D_p\dfrac{dp}{dx} \quad|\quad \dfrac{D}{\mu}=\dfrac{k_BT}{q}=V_T \)</div>
+
+    <div class="leaf-box" id="lf-2-1" style="grid-row:18;">Génération et Recombinaison</div>
+    <div class="eq-box"   id="eq-2-1" style="grid-row:18;">\( U_{SRH}=\dfrac{np-n_i^2}{\tau_p(n+n_1)+\tau_n(p+p_1)} \)</div>
+
+    <div class="leaf-box" id="lf-2-2" style="grid-row:19;">Équations de continuité</div>
+    <div class="eq-box"   id="eq-2-2" style="grid-row:19;">\( \dfrac{\partial n}{\partial t}=\dfrac{1}{q}\dfrac{\partial J_n}{\partial x}+G_n-R_n \quad|\quad \dfrac{\partial p}{\partial t}=-\dfrac{1}{q}\dfrac{\partial J_p}{\partial x}+G_p-R_p \)</div>
+
+    <div class="leaf-box" id="lf-2-3" style="grid-row:20;">Mobilité et Temps de relaxation</div>
+    <div class="eq-box"   id="eq-2-3" style="grid-row:20;">\( \mu=\dfrac{q\,\tau_c}{m^*} \quad|\quad L_n=\sqrt{D_n\tau_n} \quad|\quad \mu_n(\text{Si})\approx 1400\,\text{cm}^2/\text{V·s} \)</div>
+
+    <div class="spacer" style="grid-row:21;"></div>
+
+    <!-- ══════════ SECTION 4: Jonction PN ══════════ -->
+    <div class="sec-box" id="sec-3" style="grid-column:3; grid-row:22;">Jonction PN</div>
+
+    <div class="leaf-box" id="lf-3-0" style="grid-row:22;">Types (Homo/Hétéro-jonction)</div>
+    <div class="eq-box"   id="eq-3-0" style="grid-row:22;">Homo : même matériau &nbsp;|&nbsp; Hétéro : \(\Delta E_C=\chi_1-\chi_2\), \(\;\Delta E_V=E_{g1}-E_{g2}-\Delta E_C\)</div>
+
+    <div class="leaf-box" id="lf-3-1" style="grid-row:23;">Zone de désertion (ZCE)</div>
+    <div class="eq-box"   id="eq-3-1" style="grid-row:23;">\( x_n N_D = x_p N_A \quad|\quad W=x_n+x_p \quad|\quad x_n=\dfrac{W N_A}{N_A+N_D} \)</div>
+
+    <div class="leaf-box" id="lf-3-2" style="grid-row:24;">Densité de charge \((\rho)\)</div>
+    <div class="eq-box"   id="eq-3-2" style="grid-row:24;">\(\rho=+qN_D\) (côté n) &nbsp;|&nbsp; \(\rho=-qN_A\) (côté p) &nbsp;|&nbsp; \(\dfrac{d^2V}{dx^2}=-\dfrac{\rho}{\varepsilon_s}\)</div>
+
+    <div class="leaf-box" id="lf-3-3" style="grid-row:25;">Potentiel de diffusion \((V_d)\)</div>
+    <div class="eq-box"   id="eq-3-3" style="grid-row:25;">\( V_d=\dfrac{k_BT}{q}\ln\dfrac{N_A N_D}{n_i^2}=V_T\ln\dfrac{N_A N_D}{n_i^2} \quad|\quad V_T\approx 26\,\text{mV} \)</div>
+
+    <div class="leaf-box" id="lf-3-4" style="grid-row:26;">Largeur de la jonction \((W)\)</div>
+    <div class="eq-box"   id="eq-3-4" style="grid-row:26;">\( W=\sqrt{\dfrac{2\varepsilon_s(V_d-V_A)}{q}\cdot\dfrac{N_A+N_D}{N_A N_D}} \quad|\quad C_j=\dfrac{\varepsilon_s A}{W} \)</div>
+
+  </div><!-- #grid -->
+</div><!-- #diagram -->
+
+<div style="text-align:center;margin-top:44px;color:#aaa;font-size:.75rem;">
+  Bonne chance pour l'examen 🎓
+</div>
+
+<script>
+/* ─────────────────────────────────────────────────────────
+   Draw ALL connecting lines on the SVG overlay
+   after MathJax has finished rendering.
+───────────────────────────────────────────────────────── */
+
+function mid(el) {
+  const r = el.getBoundingClientRect();
+  const dr = document.getElementById('diagram').getBoundingClientRect();
+  return {
+    x: r.left - dr.left,
+    y: r.top  - dr.top,
+    rx: r.right  - dr.left,
+    by: r.bottom - dr.top,
+    cx: (r.left + r.right) / 2 - dr.left,
+    cy: (r.top  + r.bottom) / 2 - dr.top,
+    w: r.width,
+    h: r.height
+  };
+}
+
+function makeLine(svg, x1,y1,x2,y2, stroke, sw) {
+  const l = document.createElementNS('http://www.w3.org/2000/svg','line');
+  l.setAttribute('x1',x1); l.setAttribute('y1',y1);
+  l.setAttribute('x2',x2); l.setAttribute('y2',y2);
+  l.setAttribute('stroke', stroke);
+  l.setAttribute('stroke-width', sw);
+  svg.appendChild(l);
+}
+
+function drawLines() {
+  const diagram = document.getElementById('diagram');
+  const svg = document.getElementById('lines-svg');
+  svg.innerHTML = '';
+
+  // Resize SVG to cover diagram
+  const dr = diagram.getBoundingClientRect();
+  svg.setAttribute('width',  dr.width);
+  svg.setAttribute('height', dr.height);
+
+  const C_ROOT = '#9fa8da'; // root → section
+  const C_SEC  = '#7da0e8'; // section → leaf
+  const C_LEAF = '#80cbc4'; // leaf → eq
+  const C_SUB  = '#81c784'; // sub-leaf connectors
+  const SW1 = 1.8, SW2 = 1.6, SW3 = 1.4;
+
+  // ── 1. ROOT → SECTIONS ──
+  const root = mid(document.getElementById('root-box'));
+  const secs = ['sec-0','sec-1','sec-2','sec-3'].map(id => mid(document.getElementById(id)));
+
+  // vertical spine on right edge of root box
+  const spineX = root.rx + 18; // midpoint of gap col2
+  const spineTop    = secs[0].cy;
+  const spineBottom = secs[secs.length-1].cy;
+
+  // vertical line
+  makeLine(svg, spineX, spineTop, spineX, spineBottom, C_ROOT, SW1);
+  // horizontal from root right edge to spine
+  makeLine(svg, root.rx, root.cy, spineX, root.cy, C_ROOT, SW1);
+  // vertical from spine center to root cy (already covered by spine if root.cy is between top/bot)
+
+  secs.forEach(s => {
+    // horizontal from spine to section left
+    makeLine(svg, spineX, s.cy, s.x, s.cy, C_ROOT, SW1);
+  });
+
+  // ── 2. SECTIONS → LEAVES ──
+  // For each section, collect its leaf IDs and draw a spine + horizontals
+  const sectionLeaves = [
+    { sec:'sec-0', leaves:['lf-0-0','lf-0-1','lf-0-2','lf-0-3','lf-0-4'], subs:[] },
+    { sec:'sec-1', leaves:['lf-1-0','lf-1-1','lf-1-2','lf-1-3','lf-1-4'],
+      subs:{ parent:'lf-1-1', children:['lf-1-1a','lf-1-1b'] } },
+    { sec:'sec-2', leaves:['lf-2-0','lf-2-1','lf-2-2','lf-2-3'],
+      subs:{ parent:'lf-2-0', children:['lf-2-0a','lf-2-0b'] } },
+    { sec:'sec-3', leaves:['lf-3-0','lf-3-1','lf-3-2','lf-3-3','lf-3-4'], subs:[] },
+  ];
+
+  sectionLeaves.forEach(cfg => {
+    const secEl = mid(document.getElementById(cfg.sec));
+    const leafEls = cfg.leaves.map(id => mid(document.getElementById(id)));
+
+    // spine X = midpoint between section right and first leaf left
+    const lSpineX = secEl.rx + 16;
+
+    const lTop    = leafEls[0].cy;
+    const lBottom = leafEls[leafEls.length-1].cy;
+
+    // vertical spine
+    makeLine(svg, lSpineX, lTop, lSpineX, lBottom, C_SEC, SW2);
+    // horizontal from section right → spine
+    makeLine(svg, secEl.rx, secEl.cy, lSpineX, secEl.cy, C_SEC, SW2);
+
+    leafEls.forEach(lf => {
+      // horizontal spine → leaf left
+      makeLine(svg, lSpineX, lf.cy, lf.x, lf.cy, C_SEC, SW2);
+    });
+
+    // ── 3. LEAF → EQ boxes ──
+    cfg.leaves.forEach(id => {
+      const lf = mid(document.getElementById(id));
+      const eq = mid(document.getElementById('eq-' + id.slice(3)));
+      // short horizontal connector
+      makeLine(svg, lf.rx, lf.cy, eq.x, lf.cy, C_LEAF, SW3);
+    });
+
+    // ── 4. SUB-LEAVES (Type N/P, Dérive/Diffusion) ──
+    if (cfg.subs && cfg.subs.parent) {
+      const parentEl  = mid(document.getElementById(cfg.subs.parent));
+      const childEls  = cfg.subs.children.map(id => mid(document.getElementById(id)));
+
+      // sub spine X
+      const subSpineX = parentEl.rx + 14;
+
+      const subTop    = childEls[0].cy;
+      const subBottom = childEls[childEls.length-1].cy;
+
+      // vertical sub-spine
+      makeLine(svg, subSpineX, subTop, subSpineX, subBottom, C_SUB, 1.4);
+      // horizontal from parent right → sub-spine
+      makeLine(svg, parentEl.rx, parentEl.cy, subSpineX, parentEl.cy, C_SUB, 1.4);
+
+      childEls.forEach((ch, i) => {
+        const id = cfg.subs.children[i];
+        // horizontal sub-spine → sub-box left
+        makeLine(svg, subSpineX, ch.cy, ch.x, ch.cy, C_SUB, 1.4);
+        // sub-box right → eq-box left
+        const eqId = 'eq-' + id.slice(3);
+        const eq = mid(document.getElementById(eqId));
+        makeLine(svg, ch.rx, ch.cy, eq.x, ch.cy, C_SUB, 1.3);
+      });
+    }
+  });
+}
+
+// Wait for MathJax then draw
+MathJax.startup.promise.then(() =>
+  MathJax.typesetPromise().then(() => setTimeout(drawLines, 250))
+);
+window.addEventListener('resize', () => setTimeout(drawLines, 120));
+</script>
+</body>
+</html>
